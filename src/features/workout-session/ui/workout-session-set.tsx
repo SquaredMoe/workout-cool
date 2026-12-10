@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Plus, Minus, Trash2 } from "lucide-react";
 import { useI18n } from "locales/client";
 
+import { cn } from "@/shared/lib/utils";
 import { AVAILABLE_WORKOUT_SET_TYPES, MAX_WORKOUT_SET_COLUMNS } from "@/shared/constants/workout-set-types";
 import { WorkoutSet, WorkoutSetType, WorkoutSetUnit } from "@/features/workout-session/types/workout-set";
 import { getWorkoutSetTypeLabels } from "@/features/workout-session/lib/workout-set-labels";
@@ -28,6 +30,13 @@ export function WorkoutSessionSet({ set, setIndex, onChange, onFinish, onRemove 
   const handleValueIntChange = (columnIndex: number) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValuesInt = Array.isArray(set.valuesInt) ? [...set.valuesInt] : [];
     newValuesInt[columnIndex] = e.target.value ? parseInt(e.target.value, 10) : 0;
+    onChange(setIndex, { valuesInt: newValuesInt });
+  };
+
+  // Weights accept decimals (2.5 / 7.5); reps/time stay integers via handleValueIntChange.
+  const handleValueWeightChange = (columnIndex: number) => (value: number) => {
+    const newValuesInt = Array.isArray(set.valuesInt) ? [...set.valuesInt] : [];
+    newValuesInt[columnIndex] = value;
     onChange(setIndex, { valuesInt: newValuesInt });
   };
 
@@ -81,7 +90,7 @@ export function WorkoutSessionSet({ set, setIndex, onChange, onFinish, onRemove 
         return (
           <div className="flex gap-1 w-full">
             <input
-              className="border border-black rounded px-1 py-2 w-1/2 text-base text-center font-bold dark:bg-slate-800 dark:placeholder:text-slate-500"
+              className="border border-black dark:border-slate-700 rounded px-1 h-10 w-1/2 min-w-0 text-base text-center font-bold dark:bg-slate-800 dark:placeholder:text-slate-500"
               disabled={set.completed}
               min={0}
               onChange={handleValueIntChange(columnIndex)}
@@ -91,7 +100,7 @@ export function WorkoutSessionSet({ set, setIndex, onChange, onFinish, onRemove 
               value={valuesInt[columnIndex] ?? ""}
             />
             <input
-              className="border border-black rounded px-1 py-2 w-1/2 text-base text-center font-bold dark:bg-slate-800 dark:placeholder:text-slate-500"
+              className="border border-black dark:border-slate-700 rounded px-1 h-10 w-1/2 min-w-0 text-base text-center font-bold dark:bg-slate-800 dark:placeholder:text-slate-500"
               disabled={set.completed}
               max={59}
               min={0}
@@ -106,18 +115,13 @@ export function WorkoutSessionSet({ set, setIndex, onChange, onFinish, onRemove 
       case "WEIGHT":
         return (
           <div className="flex gap-1 w-full items-center">
-            <input
-              className="border border-black rounded px-1 py-2 w-1/2 text-base text-center font-bold dark:bg-slate-800"
+            <WeightInput
               disabled={set.completed}
-              min={0}
-              onChange={handleValueIntChange(columnIndex)}
-              pattern="[0-9]*"
-              placeholder=""
-              type="number"
-              value={valuesInt[columnIndex] ?? ""}
+              onValueChange={handleValueWeightChange(columnIndex)}
+              value={valuesInt[columnIndex]}
             />
             <select
-              className="border border-black rounded px-1 py-2 w-1/2 text-base font-bold bg-white dark:bg-slate-800 dark:text-gray-200 h-10 "
+              className="border border-black dark:border-slate-700 rounded px-1 w-1/2 min-w-0 text-base font-bold bg-white dark:bg-slate-800 dark:text-gray-200 h-10"
               disabled={set.completed}
               onChange={handleUnitChange(columnIndex)}
               value={units[columnIndex] ?? "kg"}
@@ -130,7 +134,7 @@ export function WorkoutSessionSet({ set, setIndex, onChange, onFinish, onRemove 
       case "REPS":
         return (
           <input
-            className="border border-black rounded px-1 py-2 w-full text-base text-center font-bold dark:bg-slate-800"
+            className="border border-black dark:border-slate-700 rounded px-1 h-10 w-full min-w-0 text-base text-center font-bold dark:bg-slate-800"
             disabled={set.completed}
             min={0}
             onChange={handleValueIntChange(columnIndex)}
@@ -143,7 +147,7 @@ export function WorkoutSessionSet({ set, setIndex, onChange, onFinish, onRemove 
       case "BODYWEIGHT":
         return (
           <input
-            className="border border-black rounded px-1 py-2 w-full text-base text-center font-bold dark:bg-slate-800"
+            className="border border-black dark:border-slate-700 rounded px-1 h-10 w-full min-w-0 text-base text-center font-bold dark:bg-slate-800"
             disabled={set.completed}
             placeholder=""
             readOnly
@@ -184,14 +188,14 @@ export function WorkoutSessionSet({ set, setIndex, onChange, onFinish, onRemove 
         </Button>
       </div>
 
-      {/* Columns of types, stack vertical on mobile, horizontal on md+ */}
-      <div className="flex flex-col md:flex-row gap-6 md:gap-2 w-full">
+      {/* Columns of types: two per row on phones, one row of equal columns on md+ */}
+      <div className={cn("grid gap-x-2 gap-y-4 w-full md:flex md:flex-row", types.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
         {types.map((type, columnIndex) => {
           // An option is available if it's not used by another column, OR it's the current column's type.
           const availableTypes = AVAILABLE_WORKOUT_SET_TYPES.filter((option) => !types.includes(option) || option === type);
 
           return (
-            <div className="flex flex-col w-full md:w-auto" key={columnIndex}>
+            <div className="flex flex-col min-w-0 md:flex-1" key={columnIndex}>
               <div className="flex items-center w-full gap-1 mb-1">
                 <select
                   className="border border-black dark:border-slate-700 rounded font-bold px-1 py-2 text-base w-full bg-white dark:bg-slate-800 dark:text-gray-200 min-w-0 h-10 "
@@ -232,32 +236,62 @@ export function WorkoutSessionSet({ set, setIndex, onChange, onFinish, onRemove 
             variant="outline"
           >
             <Plus className="h-4 w-4" />
-            <span className="block md:hidden">{t("workout_builder.session.add_row")}</span>
-            <span className="hidden md:block">{t("workout_builder.session.add_column")}</span>
+            {t("workout_builder.session.add_column")}
           </Button>
         </div>
       )}
 
-      {/* Finish & Edit buttons, full width on mobile */}
-      <div className="flex gap-2 w-full md:w-auto mt-2">
-        <Button
-          className=" dark:text-white font-bold px-4 py-2 text-sm rounded-xl flex-1"
-          disabled={set.completed}
-          onClick={onFinish}
-          variant="default"
-        >
-          {t("workout_builder.session.finish_set")}
-        </Button>
-        {set.completed && (
+      {/* Validate while editing, Edit once completed */}
+      <div className="flex gap-2 w-full mt-2">
+        {set.completed ? (
           <Button
-            className="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-4 py-2 text-sm rounded-xl flex-1 border border-gray-300"
+            className="bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-gray-200 dark:border-slate-600 font-bold px-4 py-2 text-sm rounded-xl flex-1 border border-gray-300"
             onClick={handleEdit}
             variant="outline"
           >
             {t("commons.edit")}
           </Button>
+        ) : (
+          <Button className="dark:text-white font-bold px-4 py-2 text-sm rounded-xl flex-1" onClick={onFinish} variant="default">
+            {t("workout_builder.session.finish_set")}
+          </Button>
         )}
       </div>
     </div>
+  );
+}
+
+const DECIMAL_DRAFT = /^\d*([.,]\d*)?$/;
+
+// Text input with a local draft so "62." or "62," survives re-renders (the session timer
+// re-renders every second, and a controlled type="number" input drops a trailing separator).
+function WeightInput({
+  value,
+  disabled,
+  onValueChange,
+}: {
+  value: number | undefined;
+  disabled: boolean;
+  onValueChange: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState(value ? String(value) : "");
+  const draftValue = Number.parseFloat(draft.replace(",", ".")) || 0;
+  const shown = draftValue === (value ?? 0) ? draft : value ? String(value) : "";
+
+  return (
+    <input
+      className="border border-black dark:border-slate-700 rounded px-1 h-10 w-1/2 min-w-0 text-base text-center font-bold dark:bg-slate-800"
+      disabled={disabled}
+      inputMode="decimal"
+      onChange={(e) => {
+        const next = e.target.value;
+        if (!DECIMAL_DRAFT.test(next)) return;
+        setDraft(next);
+        onValueChange(Number.parseFloat(next.replace(",", ".")) || 0);
+      }}
+      placeholder=""
+      type="text"
+      value={shown}
+    />
   );
 }
